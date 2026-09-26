@@ -1,6 +1,16 @@
 ---
 
-# Visita App Philosophy
+# Visita Backend Philosophy
+
+## Project Context
+
+Before working on this project, read [PROJECT.md](./PROJECT.md) for project context, live URL status, local commands, and operational references.
+
+This repository is an independent backend API project. Keep all documentation, planning, implementation, and discussion scoped to its API contracts, server behavior, persistence, integrations, and operations. Do not import another project's context, requirements, roadmap, implementation details, or product goals. Describe consumers only through the API contract; keep their implementation in their own repositories.
+
+Treat example addresses as placeholders, not confirmed deployed services. If a needed detail is marked `TBD`, ask for it rather than guessing. Keep verified project facts in PROJECT.md and update them when the project changes; link to specialized documentation instead of duplicating it.
+
+## MVP Principles
 
 This project is an MVP.
 
@@ -11,7 +21,7 @@ We intentionally avoid introducing infrastructure that does not solve a real pro
 ## Initial Architecture
 
 ```
-Flutter App
+External Client
       │
       ▼
 Node.js + Fastify API
@@ -60,7 +70,7 @@ The project should evolve gradually.
 Current architecture:
 
 ```
-Flutter
+Client
     │
     ▼
 Fastify
@@ -72,7 +82,7 @@ PostgreSQL
 Future architecture (only if required):
 
 ```
-Flutter
+Client
     │
     ▼
 Load Balancer
