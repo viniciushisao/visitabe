@@ -1,6 +1,6 @@
 # Visita Backend Project Context
 
-Last reviewed against repository files: September 26, 2026.
+Last reviewed against repository files: October 5, 2026.
 
 ## What this project is
 
@@ -10,6 +10,7 @@ The backend is an independently scoped product. Its purpose, roadmap, and requir
 
 The backend currently includes anonymous authentication, session management, a health endpoint, and configurable OpenAPI documentation. An OpenAI client helper exists; file storage is part of the architecture described in AGENTS.md, but no storage implementation is present here.
 
+- Planned API contract: [task extraction](./docs/task-extraction.md) defines `POST /v1/tasks/extract` for returning structured task candidates from free text. Documentation only; no extraction route or task persistence is implemented.
 - API scope: implement and maintain the documented endpoints, authentication/session behavior, persistence, and API documentation. Distinguish implemented capabilities from planned integrations.
 - API consumers interact through documented HTTP contracts; consumer implementation is outside this repository's scope.
 - Architecture and implementation rules: [AGENTS.md](./AGENTS.md).
@@ -117,5 +118,6 @@ For authentication rules and configuration requirements, consult [AUTHENTICATION
 - [Authentication specification](./AUTHENTICATION.md): required authentication design and security rules.
 - [Authentication implementation plan](./AUTHENTICATION_IMPLEMENTATION.md): implementation details and checklist; verify completion against current code.
 - [OpenAPI/Swagger plan](./OPENAPI_SWAGGER_PLAN.md): design context; verify current behavior against the implementation.
+- [Task extraction API proposal](./docs/task-extraction.md): draft contract for extracting task candidates from free text; not implemented or deployed.
 
 Update this document when URLs, hosting, commands, or project scope are confirmed or changed. Keep unknown facts marked **TBD**, and keep detailed procedures in their linked documents.

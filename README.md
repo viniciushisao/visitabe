@@ -4,6 +4,10 @@ Node.js/Fastify API with TypeScript, PostgreSQL, and Prisma. Implemented endpoin
 
 Start with [PROJECT.md](PROJECT.md) for verified project facts, confirmed URLs, local service status, and operational references. Follow [AGENTS.md](AGENTS.md) for architecture rules and [AUTHENTICATION.md](AUTHENTICATION.md) for authentication contracts.
 
+## Planned API contracts
+
+[Task extraction](docs/task-extraction.md) documents the proposed `POST /v1/tasks/extract` endpoint: free-text input to structured task candidates with six uppercase task types. It covers authentication, date handling, limits, response examples, and errors. Extraction returns candidates without saving or executing tasks. The endpoint is not implemented or deployed and is not yet included in generated OpenAPI documentation.
+
 ## Requirements
 
 - Node.js and npm compatible with the locked dependencies. The repository does not pin a Node.js version; the runtime available on the hosting server must be confirmed before deployment.
