@@ -22,9 +22,18 @@ The backend currently includes anonymous authentication, session management, a h
 | Production API base URL | `https://api.vsuzuki.com` (no `/api` prefix) |
 | Production API health endpoint | [https://api.vsuzuki.com/health](https://api.vsuzuki.com/health) |
 | Staging API URL | **TBD** |
-| Hosting | A2/cPanel deployment instructions exist; active deployment and server details are **TBD** |
+| Hosting | A2 Hosting, managed through cPanel (confirmed by owner) |
+| cPanel login | [https://mi3-cl9-its2.a2hosting.com:2083/](https://mi3-cl9-its2.a2hosting.com:2083/) |
+| cPanel account | `vsuzukic` |
+| Hosting account primary domain | `vsuzuki.com` |
+| Hosting account home directory | `/home/vsuzukic` |
+| Shared hosting IP | `66.198.240.48` (shown in the supplied cPanel screenshot) |
 | Local API default | `http://127.0.0.1:3000` when running with default host/port |
 | Local API documentation | `http://127.0.0.1:3000/docs` when OpenAPI is enabled |
+
+Hosting details were confirmed by the owner and the supplied cPanel screenshot on September 26, 2026. Use the cPanel login above to manage this backend's hosting. Session-specific cPanel paths and login query parameters must not be saved in documentation.
+
+The configured Node.js application root, runtime version, SSH connection details, and PostgreSQL host remain **TBD**. The account home directory is not the confirmed application root. Hosting confirmation does not establish that the API process is healthy; check `/health` separately.
 
 `https://api.visita.app` and `https://app.visita.app` appear in configuration examples or design documents. They are **not confirmed live addresses**. Addresses containing `your-domain.com`, `YOUR_DOMAIN_OR_SERVER`, or `.test` are placeholders/test values. CORS examples are configuration placeholders, not confirmed deployment addresses.
 
@@ -83,6 +92,12 @@ Run commands from `api/`:
 | `npm run prisma:migrate` | Create/apply migrations during local schema development |
 | `npm run prisma:deploy` | Apply existing migrations to the configured database |
 
+### Verified local database setup
+
+On October 5, 2026, PostgreSQL 17 was installed locally through Homebrew and started with `brew services start postgresql@17` (restarts at login). The local API uses database `visita` at `localhost:5432`; the `postgres` application role owns this database and has no superuser, role-creation, or database-creation privileges. The existing migration was applied successfully. Homebrew initialized local connections with trust authentication.
+
+Live local checks passed: anonymous session creation (`201`), current-user retrieval (`200`, matching user ID), refresh (`200`), logout (`204`), and rejection of refresh after logout (`401 SESSION_REVOKED`).
+
 ## Configuration
 
 Use [api/.env.example](./api/.env.example) as the template and [api/src/config/env.ts](./api/src/config/env.ts) for runtime validation. Store secret values in environment configuration, never in this document.
@@ -97,7 +112,8 @@ For authentication rules and configuration requirements, consult [AUTHENTICATION
 
 ## Deployment and further documentation
 
-- [A2/cPanel deployment guide](./api/DEPLOY_A2.md): hosting prerequisites, upload, configuration, build, migrations, restart, and verification. The confirmed public API domain is `api.vsuzuki.com`; SSH host, account, application root, and active hosting details remain unconfirmed. Do not assume the public API domain is also the SSH host.
+- [README.md](./README.md): installation requirements, local setup, environment configuration, deployment prerequisites, and live authentication verification.
+- [A2/cPanel deployment guide](./api/DEPLOY_A2.md): hosting prerequisites, upload, configuration, build, migrations, restart, and verification. Confirmed hosting/account details are recorded above; SSH connection details and the configured application root still require confirmation. Do not assume the public API domain or cPanel hostname is also the SSH host.
 - [Authentication specification](./AUTHENTICATION.md): required authentication design and security rules.
 - [Authentication implementation plan](./AUTHENTICATION_IMPLEMENTATION.md): implementation details and checklist; verify completion against current code.
 - [OpenAPI/Swagger plan](./OPENAPI_SWAGGER_PLAN.md): design context; verify current behavior against the implementation.

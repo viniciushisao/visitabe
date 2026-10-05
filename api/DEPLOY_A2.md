@@ -2,6 +2,8 @@
 
 This API is a Node.js/Fastify app built from TypeScript and backed by PostgreSQL through Prisma.
 
+This project is hosted on **A2 Hosting and managed through cPanel**, as confirmed by the owner. See [PROJECT.md — Site addresses and hosting](../PROJECT.md#site-addresses-and-hosting) for the confirmed control-panel address, account details, and public API URL. Application paths and SSH settings below remain examples until verified against the hosting configuration.
+
 ## 1. Confirm hosting requirements
 
 In A2/cPanel, confirm your account has:
