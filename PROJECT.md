@@ -113,6 +113,8 @@ For authentication rules and configuration requirements, consult [AUTHENTICATION
 
 ## Deployment and further documentation
 
+- [API usage guide](./docs/api-usage.md): illustrated request/response walkthrough for session creation, protected calls, task extraction, token renewal, and logout.
+
 - [README.md](./README.md): installation requirements, local setup, environment configuration, deployment prerequisites, and live authentication verification.
 - [A2/cPanel deployment guide](./api/DEPLOY_A2.md): hosting prerequisites, upload, configuration, build, migrations, restart, and verification. Confirmed hosting/account details are recorded above; SSH connection details and the configured application root still require confirmation. Do not assume the public API domain or cPanel hostname is also the SSH host.
 - [Authentication specification](./AUTHENTICATION.md): required authentication design and security rules.
