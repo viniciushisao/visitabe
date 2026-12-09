@@ -14,6 +14,7 @@ import { AuthService } from "./auth-service.js";
 import type {
   AuthRefreshTokenRecord,
   AuthSessionRecord,
+  AuthenticatedSessionRecord,
   CurrentUserRecord,
 } from "./auth-types.js";
 import { TokenService } from "./token-service.js";
@@ -477,11 +478,86 @@ describe("auth routes", () => {
     await app.close();
   });
 
+  it("rejects a still-unexpired access token after logout", async () => {
+    const { app } = buildTestApp();
+    const anonymousResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/anonymous",
+      payload: {
+        clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+        platform: "web",
+        appVersion: "1.0.0",
+      },
+    });
+    const { accessToken } =
+      anonymousResponse.json<AnonymousAuthResponse>().data.tokens;
+    const headers = { authorization: `Bearer ${accessToken}` };
+
+    expect(
+      (await app.inject({ method: "GET", url: "/v1/auth/me", headers }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await app.inject({ method: "POST", url: "/v1/auth/logout", headers }))
+        .statusCode,
+    ).toBe(204);
+
+    const meAfterLogout = await app.inject({
+      method: "GET",
+      url: "/v1/auth/me",
+      headers,
+    });
+
+    expect(meAfterLogout.statusCode).toBe(401);
+    expect(meAfterLogout.json()).toMatchObject({
+      error: { code: "UNAUTHORIZED" },
+    });
+
+    await app.close();
+  });
+
+  it("marks token responses as non-cacheable", async () => {
+    const { app } = buildTestApp();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/auth/anonymous",
+      payload: {
+        clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+        platform: "web",
+        appVersion: "1.0.0",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+
+    await app.close();
+  });
+
+  it("rejects oversized auth request bodies", async () => {
+    const { app } = buildTestApp();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: "x".repeat(64 * 1024) },
+    });
+
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toMatchObject({
+      error: { code: "PAYLOAD_TOO_LARGE" },
+    });
+
+    await app.close();
+  });
+
   it("scopes protected route behavior to request.user.userId", async () => {
     const tokenService = new TokenService(authConfig);
     const app = fastify({ logger: false });
 
-    await registerAuthentication(app, tokenService);
+    await registerAuthentication(app, tokenService, {
+      async assertActiveSession() {},
+    });
     app.post<{
       Body: { userId: string };
     }>(
@@ -683,6 +759,21 @@ class InMemoryAuthRepository implements AuthRepository {
         refreshToken.revokedAt = revokedAt;
       }
     }
+  }
+
+  async findSessionForAuthentication(
+    sessionId: string,
+  ): Promise<AuthenticatedSessionRecord | null> {
+    const session = this.sessions.get(sessionId);
+
+    if (!session) {
+      return null;
+    }
+
+    return {
+      session,
+      userStatus: this.users.get(session.userId)?.status ?? "disabled",
+    };
   }
 
   async getCurrentUser(userId: string): Promise<CurrentUserRecord | null> {

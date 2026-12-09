@@ -113,6 +113,18 @@ export class AuthService {
       throw new AuthError("REFRESH_TOKEN_EXPIRED");
     }
 
+    const owner = await this.#repository.findSessionForAuthentication(
+      currentRefreshToken.sessionId,
+    );
+
+    if (!owner || owner.userStatus === "disabled") {
+      await this.#repository.revokeTokenFamily(
+        currentRefreshToken.tokenFamilyId,
+        now,
+      );
+      throw new AuthError("SESSION_REVOKED");
+    }
+
     const replacementRefreshToken = this.#tokenService.createRefreshToken();
     const replacementRefreshTokenHash = this.#tokenService.hashRefreshToken(
       replacementRefreshToken.refreshToken,
@@ -158,6 +170,28 @@ export class AuthService {
         replacementRefreshToken.expiresIn,
       ),
     };
+  }
+
+  /**
+   * Confirms that the session named in a verified access token is still
+   * usable: it exists, belongs to the token subject, has not been revoked or
+   * expired, and its user is not disabled. Without this check an access token
+   * stays valid after logout or refresh-token reuse detection until it expires.
+   */
+  async assertActiveSession(userId: string, sessionId: string): Promise<void> {
+    const record =
+      await this.#repository.findSessionForAuthentication(sessionId);
+    const now = this.#now();
+
+    if (
+      !record ||
+      record.session.userId !== userId ||
+      record.session.revokedAt ||
+      record.session.expiresAt <= now ||
+      record.userStatus === "disabled"
+    ) {
+      throw new AuthError("UNAUTHORIZED");
+    }
   }
 
   async getCurrentUser(userId: string): Promise<CurrentUser> {

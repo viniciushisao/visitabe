@@ -91,4 +91,30 @@ describe("loadEnv", () => {
       },
     });
   });
+
+  it("treats a missing NODE_ENV as production", () => {
+    expect(() => loadEnv({ ...baseEnv, NODE_ENV: undefined })).toThrow(
+      "WEB_CORS_ORIGINS is required outside development.",
+    );
+  });
+
+  it("rejects reusing the JWT secret as the refresh token pepper", () => {
+    expect(() =>
+      loadEnv({
+        ...baseEnv,
+        WEB_CORS_ORIGINS: "https://app.visita.test",
+        AUTH_REFRESH_TOKEN_PEPPER: baseEnv.JWT_SECRET,
+      }),
+    ).toThrow("JWT_SECRET and AUTH_REFRESH_TOKEN_PEPPER must differ.");
+  });
+
+  it("parses TRUST_PROXY", () => {
+    const env = { ...baseEnv, WEB_CORS_ORIGINS: "https://app.visita.test" };
+
+    expect(loadEnv(env).trustProxy).toBe(false);
+    expect(loadEnv({ ...env, TRUST_PROXY: "true" }).trustProxy).toBe(true);
+    expect(
+      loadEnv({ ...env, TRUST_PROXY: "loopback, 10.0.0.0/8" }).trustProxy,
+    ).toEqual(["loopback", "10.0.0.0/8"]);
+  });
 });

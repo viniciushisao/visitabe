@@ -12,6 +12,7 @@ import { AuthService } from "./auth-service.js";
 import type {
   AuthRefreshTokenRecord,
   AuthSessionRecord,
+  AuthenticatedSessionRecord,
   CurrentUserRecord,
 } from "./auth-types.js";
 import { TokenService } from "./token-service.js";
@@ -74,6 +75,61 @@ describe("AuthService", () => {
     ).rejects.toMatchObject({
       code: "INVALID_REQUEST",
     } satisfies Partial<AuthError>);
+  });
+
+  it("accepts active sessions and rejects revoked, foreign or disabled ones", async () => {
+    const repository = new InMemoryAuthRepository();
+    const service = new AuthService(
+      repository,
+      new TokenService(authConfig),
+      () => now,
+    );
+    const created = await service.createAnonymousSession({
+      clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+      platform: "web",
+      appVersion: "1.0.0",
+    });
+
+    await expect(
+      service.assertActiveSession(created.user.id, created.sessionId),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.assertActiveSession("usr_someone_else", created.sessionId),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(
+      service.assertActiveSession(created.user.id, "ses_missing"),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+
+    repository.users.get(created.user.id)!.status = "disabled";
+    await expect(
+      service.assertActiveSession(created.user.id, created.sessionId),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+
+    repository.users.get(created.user.id)!.status = "anonymous";
+    await service.logoutSession(created.sessionId);
+    await expect(
+      service.assertActiveSession(created.user.id, created.sessionId),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("refuses to refresh sessions of disabled users", async () => {
+    const repository = new InMemoryAuthRepository();
+    const service = new AuthService(
+      repository,
+      new TokenService(authConfig),
+      () => now,
+    );
+    const created = await service.createAnonymousSession({
+      clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+      platform: "web",
+      appVersion: "1.0.0",
+    });
+    repository.users.get(created.user.id)!.status = "disabled";
+
+    await expect(
+      service.refreshSession(created.tokens.refreshToken),
+    ).rejects.toMatchObject({ code: "SESSION_REVOKED" });
+    expect(repository.sessions.get(created.sessionId)?.revokedAt).toEqual(now);
   });
 
   it("refreshes a session by rotating the refresh token", async () => {
@@ -309,6 +365,21 @@ class InMemoryAuthRepository implements AuthRepository {
         refreshToken.revokedAt = now;
       }
     }
+  }
+
+  async findSessionForAuthentication(
+    sessionId: string,
+  ): Promise<AuthenticatedSessionRecord | null> {
+    const session = this.sessions.get(sessionId);
+
+    if (!session) {
+      return null;
+    }
+
+    return {
+      session,
+      userStatus: this.users.get(session.userId)?.status ?? "disabled",
+    };
   }
 
   async getCurrentUser(userId: string): Promise<CurrentUserRecord | null> {

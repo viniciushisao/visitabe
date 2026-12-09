@@ -17,6 +17,7 @@ const app = buildApp({
   tokenService,
   openApi: env.openApi,
   webCorsOrigins: env.web.corsOrigins,
+  trustProxy: env.trustProxy,
 });
 
 async function shutdown(signal: NodeJS.Signals): Promise<void> {

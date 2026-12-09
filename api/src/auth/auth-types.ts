@@ -62,3 +62,8 @@ export type AuthRefreshTokenRecord = {
 };
 
 export type CurrentUserRecord = CurrentUser;
+
+export type AuthenticatedSessionRecord = {
+  session: AuthSessionRecord;
+  userStatus: UserStatus;
+};

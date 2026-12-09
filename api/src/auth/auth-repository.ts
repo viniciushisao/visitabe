@@ -3,6 +3,7 @@ import type {
   AuthPlatform,
   AuthRefreshTokenRecord,
   AuthSessionRecord,
+  AuthenticatedSessionRecord,
   CurrentUserRecord,
   IdentityProvider,
   PublicAuthUser,
@@ -46,6 +47,9 @@ export interface AuthRepository {
   ): Promise<AuthSessionRecord>;
   revokeTokenFamily(tokenFamilyId: string, now: Date): Promise<void>;
   getCurrentUser(userId: string): Promise<CurrentUserRecord | null>;
+  findSessionForAuthentication(
+    sessionId: string,
+  ): Promise<AuthenticatedSessionRecord | null>;
   revokeSession(sessionId: string, now: Date): Promise<void>;
 }
 
@@ -213,6 +217,24 @@ export class PrismaAuthRepository implements AuthRepository {
       identityProviders: user.identities.map(
         (identity) => identity.provider as IdentityProvider,
       ),
+    };
+  }
+
+  async findSessionForAuthentication(
+    sessionId: string,
+  ): Promise<AuthenticatedSessionRecord | null> {
+    const session = await this.#prisma.authSession.findUnique({
+      where: { id: sessionId },
+      include: { user: { select: { status: true } } },
+    });
+
+    if (!session) {
+      return null;
+    }
+
+    return {
+      session: mapSession(session),
+      userStatus: session.user.status as UserStatus,
     };
   }
 

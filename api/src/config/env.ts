@@ -1,10 +1,18 @@
 export type AuthJwtAlgorithm = "HS256";
 
+/**
+ * Mirrors Fastify's trustProxy option: false (default), true (trust every
+ * proxy; only safe when the app is unreachable except through the proxy), or
+ * a list of trusted proxy addresses, CIDRs or keywords such as "loopback".
+ */
+export type TrustProxySetting = boolean | string[];
+
 export type ApiEnv = {
   nodeEnv: string;
   host: string;
   port: number;
   logLevel: string;
+  trustProxy: TrustProxySetting;
   web: {
     corsOrigins: string[];
   };
@@ -29,7 +37,9 @@ export type ApiEnv = {
 const supportedJwtAlgorithms = ["HS256"] as const;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
-  const nodeEnv = source.NODE_ENV?.trim() || "development";
+  // Fail closed: a missing NODE_ENV must not silently enable development
+  // relaxations (weak secrets, open CORS requirement, unauthenticated docs).
+  const nodeEnv = source.NODE_ENV?.trim() || "production";
   const port = parsePort(source.PORT ?? "3000");
   const jwtAlgorithm = parseJwtAlgorithm(
     required(source, "AUTH_JWT_ALGORITHM"),
@@ -43,6 +53,20 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     requireHighEntropySecret("AUTH_REFRESH_TOKEN_PEPPER", refreshTokenPepper);
   }
 
+  if (jwtSecret === refreshTokenPepper) {
+    throw new Error("JWT_SECRET and AUTH_REFRESH_TOKEN_PEPPER must differ.");
+  }
+
+  if (
+    openApi.basicAuth &&
+    (openApi.basicAuth.password === jwtSecret ||
+      openApi.basicAuth.password === refreshTokenPepper)
+  ) {
+    throw new Error(
+      "OPENAPI_BASIC_AUTH_PASSWORD must differ from the authentication secrets.",
+    );
+  }
+
   const webCorsOrigins = parseWebCorsOrigins(source.WEB_CORS_ORIGINS ?? "");
 
   if (nodeEnv !== "development" && webCorsOrigins.length === 0) {
@@ -54,6 +78,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     host: source.HOST?.trim() || "127.0.0.1",
     port,
     logLevel: source.LOG_LEVEL?.trim() || "info",
+    trustProxy: parseTrustProxy(source.TRUST_PROXY),
     web: {
       corsOrigins: webCorsOrigins,
     },
@@ -136,6 +161,23 @@ function parseBoolean(
   }
 
   throw new Error(`${name} must be true or false.`);
+}
+
+function parseTrustProxy(value: string | undefined): TrustProxySetting {
+  const normalized = value?.trim();
+
+  if (!normalized || normalized.toLowerCase() === "false") {
+    return false;
+  }
+
+  if (normalized.toLowerCase() === "true") {
+    return true;
+  }
+
+  return normalized
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 function required(source: NodeJS.ProcessEnv, name: string): string {
