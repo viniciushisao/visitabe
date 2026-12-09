@@ -299,3 +299,202 @@ type OpenApiDocument = {
     >
   >;
 };
+
+describe("mock task extraction", () => {
+  async function setup() {
+    const app = buildDocumentedAuthApp();
+    const token = await new TokenService(authConfig).createAccessToken(
+      { userId: "usr_tasks", sessionId: "ses_tasks" },
+      new Date(),
+    );
+    return { app, headers: { authorization: `Bearer ${token.accessToken}` } };
+  }
+
+  it("returns marked mock candidates and documents uppercase types", async () => {
+    const { app, headers } = await setup();
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/tasks/extract",
+        headers,
+        payload: {
+          message: "Some notes",
+          timeZone: "America/Sao_Paulo",
+          referenceDateTime: "2026-06-02T15:00:00Z",
+        },
+      });
+      expect(response.statusCode).toBe(200);
+      const data = response.json().data;
+      expect(data).toMatchObject({
+        mock: true,
+        timeZone: "America/Sao_Paulo",
+        referenceDateTime: "2026-06-02T15:00:00Z",
+      });
+      expect(data.tasks.map((task: { type: string }) => task.type)).toEqual([
+        "CALL",
+        "WHATSAPP",
+        "VISIT",
+        "EMAIL",
+        "MEETING",
+        "OTHER",
+      ]);
+      expect(
+        data.tasks.every(
+          (task: { sourceText: string; dueDate: unknown; dueTime: unknown }) =>
+            task.sourceText === "" &&
+            task.dueDate === null &&
+            task.dueTime === null,
+        ),
+      ).toBe(true);
+      const doc = (await app.inject("/openapi.json")).json();
+      expect(doc.paths["/v1/tasks/extract"].post.security).toEqual([
+        { bearerAuth: [] },
+      ]);
+      expect(
+        doc.paths["/v1/tasks/extract"].post.responses["200"].content[
+          "application/json"
+        ].schema.properties.data.properties.tasks.items.properties.type.enum,
+      ).toEqual(["CALL", "WHATSAPP", "VISIT", "EMAIL", "MEETING", "OTHER"]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each([
+    {},
+    { message: "  ", timeZone: "UTC" },
+    { message: 123, timeZone: "UTC" },
+    { message: "notes", timeZone: "Invalid/Zone" },
+    { message: "notes", timeZone: "UTC", userId: "someone" },
+    {
+      message: "notes",
+      timeZone: "UTC",
+      referenceDateTime: "2026-02-30T12:00:00Z",
+    },
+    {
+      message: "notes",
+      timeZone: "UTC",
+      referenceDateTime: "2026-01-01T12:00:00",
+    },
+  ])("rejects invalid input without coercion: %j", async (payload) => {
+    const { app, headers } = await setup();
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/tasks/extract",
+        headers,
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("INVALID_REQUEST");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("enforces Unicode and body limits, parses errors, and requires JSON", async () => {
+    const { app, headers } = await setup();
+    try {
+      const send = (message: string) =>
+        app.inject({
+          method: "POST",
+          url: "/v1/tasks/extract",
+          headers,
+          payload: { message, timeZone: "UTC" },
+        });
+      const valid = await send("  " + "😀".repeat(20_000) + "  ");
+      expect(valid.statusCode).toBe(200);
+      expect(
+        Number.isFinite(Date.parse(valid.json().data.referenceDateTime)),
+      ).toBe(true);
+      for (const message of ["😀".repeat(20_001), "x".repeat(128 * 1024)]) {
+        const response = await send(message);
+        expect(response.statusCode).toBe(413);
+        expect(response.json().error.code).toBe("PAYLOAD_TOO_LARGE");
+      }
+      const malformed = await app.inject({
+        method: "POST",
+        url: "/v1/tasks/extract",
+        headers: { ...headers, "content-type": "application/json" },
+        payload: "{",
+      });
+      expect(malformed.statusCode).toBe(400);
+      const unsupported = await app.inject({
+        method: "POST",
+        url: "/v1/tasks/extract",
+        headers: { ...headers, "content-type": "application/xml" },
+        payload: "<text/>",
+      });
+      expect(unsupported.statusCode).toBe(415);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects missing, malformed, and expired tokens", async () => {
+    const { app } = await setup();
+    try {
+      const expired = await new TokenService(authConfig).createAccessToken(
+        { userId: "usr_tasks", sessionId: "ses_tasks" },
+        new Date("2000-01-01"),
+      );
+      for (const authorization of [
+        undefined,
+        "Bearer bad",
+        `Bearer ${expired.accessToken}`,
+      ]) {
+        const response = await app.inject({
+          method: "POST",
+          url: "/v1/tasks/extract",
+          headers: authorization ? { authorization } : {},
+          payload: { message: "notes", timeZone: "UTC" },
+        });
+        expect(response.statusCode).toBe(401);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("limits requests by user while allowing another user", async () => {
+    const { app, headers } = await setup();
+    try {
+      for (let i = 0; i < 10; i++) {
+        expect(
+          (
+            await app.inject({
+              method: "POST",
+              url: "/v1/tasks/extract",
+              headers,
+              payload: { message: "notes", timeZone: "UTC" },
+            })
+          ).statusCode,
+        ).toBe(200);
+      }
+      const blocked = await app.inject({
+        method: "POST",
+        url: "/v1/tasks/extract",
+        headers,
+        payload: { message: "notes", timeZone: "UTC" },
+      });
+      expect(blocked.statusCode).toBe(429);
+      expect(blocked.headers["retry-after"]).toBeDefined();
+      const other = await new TokenService(authConfig).createAccessToken(
+        { userId: "usr_other", sessionId: "ses_other" },
+        new Date(),
+      );
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/v1/tasks/extract",
+            headers: { authorization: `Bearer ${other.accessToken}` },
+            payload: { message: "notes", timeZone: "UTC" },
+          })
+        ).statusCode,
+      ).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+});

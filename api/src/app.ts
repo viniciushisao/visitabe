@@ -6,6 +6,8 @@ import fastify, {
   type FastifyServerOptions,
 } from "fastify";
 
+import { registerTaskRoutes } from "./tasks/task-routes.js";
+
 import { AuthError } from "./auth/auth-errors.js";
 import { registerAuthRoutes } from "./auth/auth-routes.js";
 import type { AuthService } from "./auth/auth-service.js";
@@ -137,6 +139,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     void app.register(async (authApp) => {
       await registerAuthentication(authApp, tokenService);
       await registerAuthRoutes(authApp, authService);
+      await registerTaskRoutes(authApp);
     });
   }
 
