@@ -14,9 +14,14 @@ declare module "fastify" {
   }
 }
 
+export interface SessionVerifier {
+  assertActiveSession(userId: string, sessionId: string): Promise<void>;
+}
+
 export async function registerAuthentication(
   app: FastifyInstance,
   tokenService: TokenService,
+  sessionVerifier: SessionVerifier,
 ): Promise<void> {
   app.decorateRequest("user", undefined as unknown as AuthenticatedUser);
   app.decorate(
@@ -24,15 +29,25 @@ export async function registerAuthentication(
     async (request: FastifyRequest): Promise<void> => {
       const token = readBearerToken(request.headers.authorization);
 
+      let verifiedToken;
+
       try {
-        const verifiedToken = await tokenService.verifyAccessToken(token);
-        request.user = {
-          userId: verifiedToken.userId,
-          sessionId: verifiedToken.sessionId,
-        };
+        verifiedToken = await tokenService.verifyAccessToken(token);
       } catch {
         throw new AuthError("UNAUTHORIZED");
       }
+
+      // Lets database or other unexpected failures surface as 500s, while a
+      // revoked, expired or disabled session is rejected with 401.
+      await sessionVerifier.assertActiveSession(
+        verifiedToken.userId,
+        verifiedToken.sessionId,
+      );
+
+      request.user = {
+        userId: verifiedToken.userId,
+        sessionId: verifiedToken.sessionId,
+      };
     },
   );
 }

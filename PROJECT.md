@@ -106,7 +106,7 @@ Live local checks passed: anonymous session creation (`201`), current-user retri
 Use [api/.env.example](./api/.env.example) as the template and [api/src/config/env.ts](./api/src/config/env.ts) for runtime validation. Store secret values in environment configuration, never in this document.
 
 - Required at server startup: `DATABASE_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, `AUTH_ACCESS_TOKEN_TTL_SECONDS`, `AUTH_REFRESH_TOKEN_TTL_SECONDS`, `AUTH_JWT_ALGORITHM`, `AUTH_REFRESH_TOKEN_PEPPER`, and `JWT_SECRET`.
-- Runtime settings with defaults: `NODE_ENV`, `HOST`, `PORT`, and `LOG_LEVEL`.
+- Runtime settings with defaults: `NODE_ENV` (defaults to `production` when unset), `HOST`, `PORT`, `LOG_LEVEL`, and `TRUST_PROXY` (defaults to `false`).
 - `WEB_CORS_ORIGINS`: comma-separated allowed browser origins; required outside development.
 - `OPENAPI_ENABLED`: defaults to enabled in development and disabled elsewhere. When enabled outside development, `OPENAPI_BASIC_AUTH_USERNAME` and `OPENAPI_BASIC_AUTH_PASSWORD` are required.
 - `OPENAI_API_KEY`: required when the OpenAI client helper is used; it is not required by the health handler.

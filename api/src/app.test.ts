@@ -41,6 +41,28 @@ describe("buildApp", () => {
     await app.close();
   });
 
+  it("applies a default rate limit and security headers to every route", async () => {
+    const app = buildApp({ logger: false });
+
+    const response = await app.inject({ method: "GET", url: "/health" });
+
+    expect(response.headers["x-ratelimit-limit"]).toBe("120");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["x-frame-options"]).toBe("DENY");
+
+    await app.close();
+  });
+
+  it("does not expose OpenAPI documentation unless enabled", async () => {
+    const app = buildApp({ logger: false });
+
+    const response = await app.inject({ method: "GET", url: "/openapi.json" });
+
+    expect(response.statusCode).toBe(404);
+
+    await app.close();
+  });
+
   it("allows configured web origins through CORS", async () => {
     const app = buildApp({
       logger: false,
@@ -221,7 +243,13 @@ function buildDocumentedAuthApp(
   const tokenService = new TokenService(authConfig);
   const authService = new AuthService(unusedAuthRepository, tokenService);
 
-  return buildApp({ logger: false, authService, tokenService, ...options });
+  return buildApp({
+    logger: false,
+    authService,
+    tokenService,
+    openApi: { enabled: true },
+    ...options,
+  });
 }
 
 function basicAuth(username: string, password: string): string {
@@ -258,6 +286,20 @@ const unusedAuthRepository: AuthRepository = {
     throw new Error(
       "Auth repository should not be used by documentation tests.",
     );
+  },
+  // Treats every "ses_<name>" session as active and owned by "usr_<name>", so
+  // task tests can mint access tokens without creating sessions first.
+  async findSessionForAuthentication(sessionId) {
+    return {
+      session: {
+        id: sessionId,
+        userId: sessionId.replace(/^ses_/, "usr_"),
+        tokenFamilyId: "rtf_test",
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+      },
+      userStatus: "anonymous",
+    };
   },
 };
 

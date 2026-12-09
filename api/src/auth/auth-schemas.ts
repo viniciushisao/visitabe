@@ -55,6 +55,7 @@ export const anonymousAuthBodySchema = {
   properties: {
     clientInstanceId: {
       type: "string",
+      maxLength: 36,
       description:
         "Required random UUID string; use UUID v4 (for example, crypto.randomUUID()). Must use hyphenated 8-4-4-4-12 hexadecimal format. The current validator accepts UUID versions 1–5, case-insensitively. Arbitrary unique strings, UUIDs without hyphens, and UUID v7 are rejected with 400 INVALID_REQUEST: clientInstanceId must be a UUID. Metadata only; must not be a hardware identifier. Reusing this value does not restore an account.",
       examples: ["550e8400-e29b-41d4-a716-446655440000"],
@@ -70,7 +71,7 @@ export const refreshAuthBodySchema = {
   required: ["refreshToken"],
   additionalProperties: false,
   properties: {
-    refreshToken: { type: "string", minLength: 1 },
+    refreshToken: { type: "string", minLength: 1, maxLength: 512 },
   },
 } as const;
 

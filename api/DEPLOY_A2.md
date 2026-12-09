@@ -96,6 +96,7 @@ HOST=127.0.0.1
 PORT=3000
 LOG_LEVEL=info
 WEB_CORS_ORIGINS=https://your-frontend-domain.com
+TRUST_PROXY=loopback
 OPENAPI_ENABLED=false
 
 AUTH_ISSUER=https://api.your-domain.com
@@ -109,6 +110,8 @@ JWT_SECRET=replace-with-a-different-long-random-secret
 DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public
 OPENAI_API_KEY=replace-me
 ```
+
+`TRUST_PROXY=loopback` makes the API read the client IP from the `X-Forwarded-For` header set by the cPanel/Passenger proxy on the same host. Without it, every client appears as the proxy and shares one rate-limit bucket, so a single abuser can block sign-ups for everyone. If the logs show `X-Forwarded-For` arriving from a different proxy address, list that address instead.
 
 Generate strong secrets locally:
 

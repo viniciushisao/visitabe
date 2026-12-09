@@ -66,9 +66,10 @@ Use [api/.env.example](api/.env.example) as the template and [api/src/config/env
 | `AUTH_ACCESS_TOKEN_TTL_SECONDS`, `AUTH_REFRESH_TOKEN_TTL_SECONDS` | Positive token lifetimes in seconds. Template values are 900 and 2592000. |
 | `AUTH_JWT_ALGORITHM` | Currently only `HS256` is implemented. |
 | `JWT_SECRET`, `AUTH_REFRESH_TOKEN_PEPPER` | Separate cryptographically random secrets; at least 32 characters are required outside development. |
-| `NODE_ENV` | Use `development` locally and `production` on the hosting server. |
+| `NODE_ENV` | Use `development` locally and `production` on the hosting server. When unset it defaults to `production`, so development relaxations are never enabled by accident. |
 | `HOST`, `PORT`, `LOG_LEVEL` | Defaults are `127.0.0.1`, `3000`, and `info`; align the production listener with the hosting configuration. |
 | `WEB_CORS_ORIGINS` | Comma-separated permitted browser origins; required outside development. |
+| `TRUST_PROXY` | Optional. `false` (default), `true`, or a comma-separated list of trusted proxy addresses/CIDRs (for example `loopback`). Set it when the API runs behind a reverse proxy so rate limits use the real client IP. Never set it to `true` if clients can reach the app directly. |
 | `OPENAPI_ENABLED` | Defaults to true in development and false elsewhere. |
 | `OPENAPI_BASIC_AUTH_USERNAME`, `OPENAPI_BASIC_AUTH_PASSWORD` | Required when documentation is enabled outside development; production password must be at least 32 characters. |
 | `OPENAI_API_KEY` | Only required when the OpenAI helper is used. |
