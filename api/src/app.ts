@@ -12,6 +12,7 @@ import { AuthError } from "./auth/auth-errors.js";
 import { registerAuthRoutes } from "./auth/auth-routes.js";
 import type { AuthService } from "./auth/auth-service.js";
 import type { TokenService } from "./auth/token-service.js";
+import { registerBodyLogging } from "./plugins/body-logging.js";
 import { registerAuthentication } from "./plugins/authentication.js";
 import { registerOpenApi, type OpenApiOptions } from "./plugins/openapi.js";
 
@@ -41,6 +42,11 @@ export type BuildAppOptions = FastifyServerOptions & {
   tokenService?: TokenService;
   openApi?: OpenApiBuildOptions;
   webCorsOrigins?: readonly string[];
+  /**
+   * Logs sanitized request and response bodies. Development only: loadEnv()
+   * refuses LOG_HTTP_BODIES outside NODE_ENV=development.
+   */
+  logHttpBodies?: boolean;
 };
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
@@ -50,6 +56,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     logger,
     openApi,
     webCorsOrigins,
+    logHttpBodies,
     ...fastifyOptions
   } = options;
 
@@ -96,6 +103,10 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
     return payload;
   });
+
+  if (logHttpBodies) {
+    registerBodyLogging(app);
+  }
 
   if (webCorsOrigins?.length) {
     void app.register(cors, {

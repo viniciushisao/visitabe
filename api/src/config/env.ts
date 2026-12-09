@@ -12,6 +12,8 @@ export type ApiEnv = {
   host: string;
   port: number;
   logLevel: string;
+  /** Development-only request/response body logging; see plugins/body-logging.ts. */
+  logHttpBodies: boolean;
   trustProxy: TrustProxySetting;
   web: {
     corsOrigins: string[];
@@ -67,6 +69,18 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     );
   }
 
+  const logHttpBodies = parseBoolean(
+    "LOG_HTTP_BODIES",
+    source.LOG_HTTP_BODIES,
+    false,
+  );
+
+  // Bodies carry tokens and personal data. Even with redaction, refuse to
+  // start rather than log them anywhere but a local development machine.
+  if (logHttpBodies && nodeEnv !== "development") {
+    throw new Error("LOG_HTTP_BODIES may only be enabled in development.");
+  }
+
   const webCorsOrigins = parseWebCorsOrigins(source.WEB_CORS_ORIGINS ?? "");
 
   if (nodeEnv !== "development" && webCorsOrigins.length === 0) {
@@ -78,6 +92,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     host: source.HOST?.trim() || "127.0.0.1",
     port,
     logLevel: source.LOG_LEVEL?.trim() || "info",
+    logHttpBodies,
     trustProxy: parseTrustProxy(source.TRUST_PROXY),
     web: {
       corsOrigins: webCorsOrigins,
