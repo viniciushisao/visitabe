@@ -1,4 +1,4 @@
-export type AuthPlatform = "web";
+export type AuthPlatform = "web" | "android" | "ios";
 export type IdentityProvider = "google" | "apple" | "email";
 export type UserStatus = "anonymous" | "registered" | "disabled";
 

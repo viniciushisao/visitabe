@@ -35,7 +35,7 @@ export async function registerAuthRoutes(
         tags: ["Auth"],
         summary: "Create an anonymous session",
         description:
-          "Creates an anonymous user and returns access and refresh tokens for the first app session.",
+          "Creates an anonymous user and returns access and refresh tokens for a web, Android, or iOS session. Supply platform as web, android, or ios.",
         body: authSchemaRefs.anonymousAuthBody,
         response: {
           201: authSchemaRefs.anonymousAuthResponse,
@@ -58,7 +58,7 @@ export async function registerAuthRoutes(
         tags: ["Auth"],
         summary: "Refresh a session",
         description:
-          "Rotates a refresh token and returns a new access token and refresh token.",
+          "Rotates a refresh token and returns a new access token and refresh token for any supported platform. No platform field is required.",
         body: authSchemaRefs.refreshAuthBody,
         response: {
           200: authSchemaRefs.refreshAuthResponse,
@@ -79,7 +79,7 @@ export async function registerAuthRoutes(
         tags: ["Auth"],
         summary: "Read the current user",
         description:
-          "Returns the authenticated user's public profile and linked identity providers.",
+          "Returns the authenticated user's public profile and linked identity providers for web, Android, and iOS sessions.",
         security: [{ bearerAuth: [] }],
         response: {
           200: authSchemaRefs.currentUserResponse,
@@ -99,7 +99,7 @@ export async function registerAuthRoutes(
         tags: ["Auth"],
         summary: "Log out the current session",
         description:
-          "Revokes the authenticated session and its refresh tokens.",
+          "Revokes the authenticated session and its refresh tokens for web, Android, and iOS sessions.",
         security: [{ bearerAuth: [] }],
         response: {
           204: {

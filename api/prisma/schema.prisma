@@ -21,6 +21,8 @@ enum IdentityProvider {
 
 enum AuthPlatform {
   web
+  android
+  ios
 }
 
 model User {

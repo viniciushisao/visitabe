@@ -35,43 +35,142 @@ const authConfig = {
 const testNow = new Date();
 
 describe("auth routes", () => {
-  it("creates an anonymous session and reads the current user", async () => {
-    const { app } = buildTestApp();
+  it.each(["web", "android", "ios"] as const)(
+    "creates a %s anonymous session and reads the current user",
+    async (platform) => {
+      const { app } = buildTestApp();
 
-    const anonymousResponse = await app.inject({
-      method: "POST",
-      url: "/v1/auth/anonymous",
-      payload: createAnonymousWebSessionRequest({
-        clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
-        appVersion: "1.0.0",
-      }),
-    });
-    const anonymousBody = anonymousResponse.json<AnonymousAuthResponse>();
+      const anonymousResponse = await app.inject({
+        method: "POST",
+        url: "/v1/auth/anonymous",
+        payload: {
+          ...createAnonymousWebSessionRequest({
+            clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+            appVersion: "1.0.0",
+          }),
+          platform,
+        },
+      });
+      const anonymousBody = anonymousResponse.json<AnonymousAuthResponse>();
 
-    expect(anonymousResponse.statusCode).toBe(201);
-    expect(anonymousBody.data.user.status).toBe("anonymous");
-    expect(anonymousBody.data.tokens.accessToken).toBeTruthy();
-    expect(anonymousBody.data.tokens.refreshToken).toBeTruthy();
+      expect(anonymousResponse.statusCode).toBe(201);
+      expect(anonymousBody.data.user.status).toBe("anonymous");
+      expect(anonymousBody.data.tokens.accessToken).toBeTruthy();
+      expect(anonymousBody.data.tokens.refreshToken).toBeTruthy();
 
-    const meResponse = await app.inject({
-      method: "GET",
-      url: "/v1/auth/me",
-      headers: createBearerAuthorizationHeader(
-        anonymousBody.data.tokens.accessToken,
-      ),
-    });
-    const meBody = meResponse.json<CurrentUserResponse>();
+      const meResponse = await app.inject({
+        method: "GET",
+        url: "/v1/auth/me",
+        headers: createBearerAuthorizationHeader(
+          anonymousBody.data.tokens.accessToken,
+        ),
+      });
+      const meBody = meResponse.json<CurrentUserResponse>();
 
-    expect(meResponse.statusCode).toBe(200);
-    expect(meBody.data).toEqual({
-      id: anonymousBody.data.user.id,
-      status: "anonymous",
-      createdAt: testNow.toISOString(),
-      identityProviders: [],
-    });
+      expect(meResponse.statusCode).toBe(200);
+      expect(meBody.data).toEqual({
+        id: anonymousBody.data.user.id,
+        status: "anonymous",
+        createdAt: testNow.toISOString(),
+        identityProviders: [],
+      });
 
-    await app.close();
-  });
+      await app.close();
+    },
+  );
+
+  it.each(["web", "android", "ios"] as const)(
+    "supports the complete API session flow for %s",
+    async (platform) => {
+      const { app } = buildTestApp();
+      try {
+        const health = await app.inject({ method: "GET", url: "/health" });
+        expect(health.statusCode).toBe(200);
+
+        const registration = await app.inject({
+          method: "POST",
+          url: "/v1/auth/anonymous",
+          payload: {
+            clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+            platform,
+            appVersion: "1.0.0",
+          },
+        });
+        expect(registration.statusCode).toBe(201);
+        const original = registration.json<AnonymousAuthResponse>().data;
+
+        const refresh = await app.inject({
+          method: "POST",
+          url: "/v1/auth/refresh",
+          payload: { refreshToken: original.tokens.refreshToken },
+        });
+        expect(refresh.statusCode).toBe(200);
+        const tokens = refresh.json<RefreshAuthResponse>().data;
+        expect(tokens.refreshToken).not.toBe(original.tokens.refreshToken);
+        const headers = createBearerAuthorizationHeader(tokens.accessToken);
+
+        const me = await app.inject({
+          method: "GET",
+          url: "/v1/auth/me",
+          headers,
+        });
+        expect(me.statusCode).toBe(200);
+        expect(me.json<CurrentUserResponse>().data.id).toBe(original.user.id);
+
+        const extraction = await app.inject({
+          method: "POST",
+          url: "/v1/tasks/extract",
+          headers,
+          payload: {
+            message: "Call Acme tomorrow.",
+            timeZone: "America/Toronto",
+          },
+        });
+        expect(extraction.statusCode).toBe(200);
+        expect(extraction.json().data.mock).toBe(true);
+        expect(extraction.json().data.tasks).toHaveLength(6);
+
+        const logout = await app.inject({
+          method: "POST",
+          url: "/v1/auth/logout",
+          headers,
+        });
+        expect(logout.statusCode).toBe(204);
+        const revoked = await app.inject({
+          method: "POST",
+          url: "/v1/auth/refresh",
+          payload: { refreshToken: tokens.refreshToken },
+        });
+        expect(revoked.statusCode).toBe(401);
+        expect(revoked.json()).toMatchObject({
+          error: { code: "SESSION_REVOKED" },
+        });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  it.each(["windows", "Android", "iOS", ""])(
+    "rejects unsupported platform %s",
+    async (platform) => {
+      const { app } = buildTestApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/auth/anonymous",
+        payload: {
+          clientInstanceId: "550e8400-e29b-41d4-a716-446655440000",
+          platform,
+          appVersion: "1.0.0",
+        },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({
+        error: { code: "INVALID_REQUEST" },
+      });
+      await app.close();
+    },
+  );
 
   it("rejects protected requests without a bearer token", async () => {
     const { app } = buildTestApp();
