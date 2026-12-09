@@ -117,4 +117,28 @@ describe("loadEnv", () => {
       loadEnv({ ...env, TRUST_PROXY: "loopback, 10.0.0.0/8" }).trustProxy,
     ).toEqual(["loopback", "10.0.0.0/8"]);
   });
+
+  it("keeps HTTP body logging off by default", () => {
+    const env = loadEnv({ ...baseEnv, NODE_ENV: "development" });
+
+    expect(env.logHttpBodies).toBe(false);
+  });
+
+  it("enables HTTP body logging only in development", () => {
+    expect(
+      loadEnv({ ...baseEnv, NODE_ENV: "development", LOG_HTTP_BODIES: "true" })
+        .logHttpBodies,
+    ).toBe(true);
+
+    for (const nodeEnv of ["production", "test", ""]) {
+      expect(() =>
+        loadEnv({
+          ...baseEnv,
+          NODE_ENV: nodeEnv,
+          WEB_CORS_ORIGINS: "https://app.visita.test",
+          LOG_HTTP_BODIES: "true",
+        }),
+      ).toThrow("LOG_HTTP_BODIES may only be enabled in development.");
+    }
+  });
 });

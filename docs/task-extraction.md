@@ -170,7 +170,7 @@ Proposed starting controls: 10 requests per minute per authenticated user, at mo
 
 Process requests inside the existing Fastify service using a server-side provider credential. No queues, workers, new database, or additional infrastructure. Model selection and provider token budgets must be settled during implementation against the input/output limits above; this draft does not prescribe a model or claim measured latency/cost.
 
-Do not persist or log raw input, extracted content, or provider payloads by default. Log request correlation ID, authenticated user ID, duration, input length, task count, and outcome code. Source text is sent to the configured extraction provider; application non-persistence does not imply any particular provider retention policy.
+Do not persist or log raw input, extracted content, or provider payloads by default. The development-only `LOG_HTTP_BODIES` option logs sanitized bodies for local debugging and is refused outside `NODE_ENV=development`. Log request correlation ID, authenticated user ID, duration, input length, task count, and outcome code. Source text is sent to the configured extraction provider; application non-persistence does not imply any particular provider retention policy.
 
 Repeated requests can produce different wording and incur another provider call. They create no persisted tasks. Saving, editing, completing, deleting, listing, company matching, reminders, and executing tasks require separate API contracts.
 

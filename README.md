@@ -68,6 +68,7 @@ Use [api/.env.example](api/.env.example) as the template and [api/src/config/env
 | `JWT_SECRET`, `AUTH_REFRESH_TOKEN_PEPPER` | Separate cryptographically random secrets; at least 32 characters are required outside development. |
 | `NODE_ENV` | Use `development` locally and `production` on the hosting server. When unset it defaults to `production`, so development relaxations are never enabled by accident. |
 | `HOST`, `PORT`, `LOG_LEVEL` | Defaults are `127.0.0.1`, `3000`, and `info`; align the production listener with the hosting configuration. |
+| `LOG_HTTP_BODIES` | Optional, defaults to `false`. `true` logs sanitized request and response bodies for local debugging. Only allowed with `NODE_ENV=development`; the API refuses to start if it is set anywhere else. See [Inspect requests locally](#inspect-requests-locally). |
 | `WEB_CORS_ORIGINS` | Comma-separated permitted browser origins; required outside development. |
 | `TRUST_PROXY` | Optional. `false` (default), `true`, or a comma-separated list of trusted proxy addresses/CIDRs (for example `loopback`). Set it when the API runs behind a reverse proxy so rate limits use the real client IP. Never set it to `true` if clients can reach the app directly. |
 | `OPENAPI_ENABLED` | Defaults to true in development and false elsewhere. |
@@ -93,6 +94,22 @@ npm run dev
 - Health: <http://127.0.0.1:3000/health>
 
 The API does not define a root page.
+
+### Inspect requests locally
+
+By default each request is logged as one line with its method, URL, status code and response time, without headers or bodies. To also see request and response bodies while developing, set this in `api/.env` and restart `npm run dev`:
+
+```bash
+LOG_HTTP_BODIES=true
+```
+
+Each request then adds two log lines, `HTTP request body.` and `HTTP response body.`, carrying the method, URL, headers, status code and body. The logged copy is sanitized; the client still receives the real response:
+
+- Fields that carry secrets are replaced with `[redacted]`, matched by name in any letter case or separator style: anything containing `password`, `secret`, `token`, `authorization`, `cookie`, `apiKey`, `pepper`, `credential`, `jwt` or `signature`, plus personal fields such as `email`, `phone`, `name`, `address`, `cpf` and `code`. This covers access and refresh tokens and the `authorization`, `cookie` and `set-cookie` headers.
+- Inside free text, such as the task extraction `message`, JWTs, bearer credentials, email addresses, phone numbers, CPF/CNPJ, card-like numbers and long opaque strings are masked as `[jwt]`, `[email]`, `[phone]` and so on.
+- Each body is capped at 4 KB of serialized text, nesting at 8 levels and arrays at 50 items. Binary and streamed payloads are summarized by content type and size, never printed. `/docs` and `/openapi.json` are not logged.
+
+Masking is best effort, so treat these logs as sensitive: keep them on your machine and do not paste them into tickets or chats. The setting is refused outside `NODE_ENV=development`, so it cannot be enabled on the hosting server by accident.
 
 ## Verify a working installation
 
