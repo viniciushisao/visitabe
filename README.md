@@ -8,9 +8,9 @@ Start with [PROJECT.md](PROJECT.md) for verified project facts, confirmed URLs, 
 
 Read the illustrated [API usage guide](docs/api-usage.md) for requests, responses, token renewal, logout, and the current task extraction mock.
 
-## Planned API contracts
+## Task extraction mock
 
-[Task extraction](docs/task-extraction.md) documents the proposed `POST /v1/tasks/extract` endpoint: free-text input to structured task candidates with six uppercase task types. It covers authentication, date handling, limits, response examples, and errors. Extraction returns candidates without saving or executing tasks. The endpoint is not implemented or deployed and is not yet included in generated OpenAPI documentation.
+[Task extraction](docs/task-extraction.md) documents `POST /v1/tasks/extract`, currently a protected mock endpoint. It validates text, time zone, and optional reference timestamp, then returns six fixed uppercase task types with `data.mock: true`. It does not extract from the message, call OpenAI, or save or execute tasks. Input limits and per-user rate limiting are enforced. The mock appears in generated OpenAPI documentation; real extraction remains planned and deployment has not been verified.
 
 ## Requirements
 
@@ -100,7 +100,7 @@ A successful `/health` response confirms only the HTTP process: it returns stati
 Using the local docs or an HTTP client:
 
 1. Call `GET /health`; expect `200` and `{"status":"ok"}`.
-2. Call `POST /v1/auth/anonymous` with a freshly generated random UUID, `platform: "web"`, and an `appVersion` string. Expect `201`, an anonymous user, and access/refresh tokens.
+2. Call `POST /v1/auth/anonymous` with a freshly generated random UUID, `platform` (`web`, `android`, or `ios`), and an `appVersion` string. Expect `201`, an anonymous user, and access/refresh tokens.
 3. Call `GET /v1/auth/me` with `Authorization: Bearer <accessToken>`. Expect `200` and the same user ID.
 4. Call `POST /v1/auth/refresh` with `{"refreshToken":"<refreshToken>"}`. Expect `200` and new tokens; replace the old tokens.
 5. Call `POST /v1/auth/logout` using the new access token. Expect `204`.

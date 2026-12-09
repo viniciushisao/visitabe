@@ -398,7 +398,7 @@ Tasks:
 - Documented the expected browser-side storage decision before any web frontend stores tokens.
 - Changed the anonymous auth request contract to web-only:
   - `clientInstanceId`
-  - `platform: "web"`
+  - `platform`: `web`, `android`, or `ios`
   - `appVersion`
 
 Acceptance checks:

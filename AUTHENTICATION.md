@@ -2,7 +2,7 @@
 
 > Status: Initial architecture  
 > Audience: Backend developers, Codex, and code reviewers
-> Last updated: September 2026
+> Last updated: October 2026
 
 ## 1. Purpose
 
@@ -90,11 +90,13 @@ It should be called only when the caller does not have an existing refresh token
 
 | Field | Required | Description |
 |---|---:|---|
-| `clientInstanceId` | Yes | Random UUID supplied by the caller. It is metadata, not a credential. |
-| `platform` | Yes | `web` (the currently supported API value). |
+| `clientInstanceId` | Yes | Random UUID string supplied by the caller; use UUID v4. An arbitrary unique string is not accepted. It is metadata, not a credential. |
+| `platform` | Yes | `web`, `android`, or `ios` (lowercase). |
 | `appVersion` | Yes | Caller-supplied application version metadata. |
 
-The `clientInstanceId` must not be a device hardware identifier. It can help with diagnostics and abuse controls, but possession of it must never grant access to an account.
+Supply a hyphenated UUID in `8-4-4-4-12` hexadecimal format, such as `550e8400-e29b-41d4-a716-446655440000`. Generate your own random UUID v4 (for example, with `crypto.randomUUID()`). The current validator accepts UUID versions 1–5 with uppercase or lowercase hexadecimal digits; UUID v4 is recommended for this random identifier. Arbitrary strings such as `device-123`, UUIDs without hyphens, and UUID v7 are rejected with HTTP `400 INVALID_REQUEST` and the message `clientInstanceId must be a UUID.`
+
+The `clientInstanceId` must not be a device hardware identifier. It can help with diagnostics and abuse controls, but possession of it must never grant access to an account. Reusing it in another registration creates a new user; it does not restore an existing account.
 
 #### Success response
 
@@ -536,9 +538,11 @@ When Google, Apple, or another OAuth/OpenID Connect provider is added:
 
 ## 10. API Integration Contract
 
+All endpoints support Android, iOS, and web callers. Only anonymous registration takes a `platform` field. Refresh uses the refresh token; current-user, logout, and task extraction use the bearer access token issued to the session. Health is public. Platform metadata does not change token audience, authorization, or session behavior. Browser CORS settings continue to apply to browser origins.
+
 The API contract defines:
 
-1. Anonymous registration metadata: `clientInstanceId`, `platform: "web"`, and `appVersion`.
+1. Anonymous registration metadata: `clientInstanceId`, `platform` (`web`, `android`, or `ios`), and `appVersion`.
 2. Bearer access tokens for protected requests.
 3. Rotating refresh tokens; a submitted refresh token can be used only once.
 4. Session revocation and errors that callers must handle.

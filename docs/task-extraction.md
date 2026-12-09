@@ -1,6 +1,16 @@
 # Task extraction API — MVP proposal
 
-Status: Draft for discussion, October 5, 2026. This endpoint is not implemented or deployed. All limits and new behavior below are proposed defaults.
+Status: Mock endpoint implemented locally, October 5, 2026. Deployment has not been verified. Real extraction remains a proposal.
+
+## Current mock behavior
+
+`POST /v1/tasks/extract` requires a bearer access token and the request described below (`message`, `timeZone`, and optional `referenceDateTime`). It validates input, rejects unknown fields without coercion, enforces the 128 KiB body and 20,000 Unicode code point limits, and allows 10 valid requests per minute per authenticated user. Invalid authentication is rejected before body parsing. Only `application/json` is accepted.
+
+Every valid request returns `200` with `data.mock: true`, the supplied time zone, the supplied reference timestamp (or current server time), and six fixed sample candidates in this order: `CALL`, `WHATSAPP`, `VISIT`, `EMAIL`, `MEETING`, `OTHER`. Titles and companies are sample values independent of the message. Each candidate has `dueDate: null`, `dueTime: null`, and `sourceText: ""`; these deliberately indicate that no source extraction or date resolution took place. Even text with no actions returns the same six samples.
+
+The mock makes no OpenAI calls, needs no OpenAI key, and does not persist tasks. It is included in generated OpenAPI documentation and explicitly labeled as a mock. Current error responses are `400 INVALID_REQUEST`, `401 UNAUTHORIZED`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMIT_EXCEEDED`, and `500 INTERNAL_ERROR`. Rate-limit responses include `Retry-After`.
+
+The remaining sections describe the future real extraction contract. Source grounding, semantic extraction rules, provider errors, output limits, concurrency control, and provider deadlines are not implemented by the mock. The real extraction success example below is illustrative and is not the current mock output.
 
 ## Purpose and scope
 

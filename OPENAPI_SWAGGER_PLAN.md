@@ -110,6 +110,6 @@ Status: Done
 - Do not introduce infrastructure outside the current Fastify API.
 - Keep route schemas as the documentation source of truth.
 
-## Planned task extraction documentation
+## Task extraction mock documentation
 
-The [task extraction contract](./docs/task-extraction.md) proposes `POST /v1/tasks/extract`. This route is not implemented and is outside the completed work above. When implementing it, register schemas with the six uppercase task type values, bearer authentication, request/response examples, and the documented error responses. Verify the generated OpenAPI contract against the route behavior. Until then, keep the proposal separate from the generated list of available endpoints.
+The [task extraction contract](./docs/task-extraction.md) separates the implemented mock from future real extraction. `POST /v1/tasks/extract` is now registered with bearer security, request validation, six uppercase task type values, a `mock: true` response marker, and current error schemas. Generated documentation explicitly identifies it as a mock. Real extraction and provider error mappings remain future work.
